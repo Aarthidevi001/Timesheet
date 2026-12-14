@@ -15,6 +15,7 @@ const local = day => new Date(`${day}T12:00:00`);
 const dateLabel = day => local(day).toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'});
 const time = stamp => (stamp || '').slice(11, 16);
 const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+const hhmm = total => `${pad(Math.floor(total / 60) % 24)}:${pad(total % 60)}`;
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 const asMinutes = hours => Math.round(Number(hours) * 60);
 const inputHours = hours => Number(Number(hours).toFixed(4));
@@ -274,7 +275,7 @@ function dayView() {
     <button class="btn ghost sm" data-action="close-day">Close</button></div>
     ${timeOff ? `<ul class="notice-list">${timeOff}</ul>` : ''}
     ${entries.length ? `<div class="shift-list">${entries.map(entry => {
-      const acts = state.data.activitiesByShift.get(entry.id) || [];
+      const acts = [...(state.data.activitiesByShift.get(entry.id) || [])].sort((a,b) => a.starts_at.localeCompare(b.starts_at));
       const overnight = entry.ends_at.slice(0,10) !== entry.work_date;
       return `<article class="shift-summary"><div class="section-heading"><b>${esc(entry.label)} · ${rangeLabel(entry.starts_at,entry.ends_at)}</b>
         ${!locked ? `<div class="row">${overnight ? '' : `<button class="btn ghost sm" data-edit-shift="${entry.id}">Edit</button>`}
@@ -307,6 +308,7 @@ function newShift(entry) {
 function shiftForm() {
   const draft = state.shift;
   const existing = byId(state.data.entries,draft.id);
+  draft.items.sort((a,b) => minutes(a.st) - minutes(b.st));
   const detail = draft.items.map((item, index) => {
     const history = draft.team === existing?.team_id ? item.historical : null;
     const items = activityOptions(draft.team, history);
@@ -517,11 +519,12 @@ function peopleSetup() {
     </div><button class="btn">Create account and email link</button></form>
     <section class="card"><h2>Team members</h2>${rows || '<p class="empty">No people.</p>'}</section>`;
 }
-function configList(title, form, items, fields) {
+function configList(title, form, items, fields, deleteTable) {
   return `<section class="card"><h2>${title}</h2>
     <form class="setup-add" data-form="${form}"><div class="form-grid">${fields({active: true})}</div><button class="btn sm">Add</button></form>
     ${items.map(row => `<details class="setup-item"><summary><b>${esc(listLabel(row))}</b><span>${row.active ? 'Active' : 'Inactive'}</span></summary>
-      <form data-form="${form}" data-id="${row.id}"><div class="form-grid">${fields(row)}</div><button class="btn sm">Save</button></form></details>`).join('')}</section>`;
+      <form data-form="${form}" data-id="${row.id}"><div class="form-grid">${fields(row)}</div><button class="btn sm">Save</button>
+      ${deleteTable ? `<button class="btn ghost sm" type="button" data-delete-config="${deleteTable}|${row.id}">Delete</button>` : ''}</form></details>`).join('')}</section>`;
 }
 function workSetup() {
   const data = state.data;
@@ -532,9 +535,9 @@ function workSetup() {
     field('Project selection',select('project_rule',options(['optional','required','hidden'],row.project_rule || 'optional',value => value,value => value))) + status(row)) +
     configList('Activity codes','code',data.codes,row => name(row) + code(row) +
       field('Color',input('color',/^#[0-9a-f]{6}$/i.test(row.color) ? row.color : '#2f6b3e','color')) +
-      checkbox('paid',row.paid ?? true,'Counts as worked time') + checkbox('common',row.common ?? true,'Common to all teams') + status(row)) +
+      checkbox('paid',row.paid ?? true,'Counts as worked time') + checkbox('common',row.common ?? true,'Common to all teams') + status(row),'activity_codes') +
     configList('Task Codes','project',data.projects,row => name(row) + code(row) +
-      field('Client name',input('client',row.client,'text','required')) + status(row)) +
+      field('Client name',input('client',row.client,'text','required')) + status(row),'projects') +
     `<section class="card"><h2>Team activity mapping</h2>
       <form class="setup-add" data-form="mapping"><div class="form-grid">
         ${field('Team',select('team_id',options(withCurrent(data.teams),'',listLabel),'required'))}
@@ -939,8 +942,10 @@ async function clicked(event) {
     if (action === 'new-shift') { newShift(); return repaint(); }
     if (action === 'new-activity') {
       const draft = state.shift;
-      const last = draft.items.at(-1);
-      draft.items.push({code_id:'',project:'',st:last?.en || draft.start,en:draft.end,note:''});
+      const last = [...draft.items].sort((a,b) => minutes(a.st) - minutes(b.st)).at(-1);
+      const st = last?.en || draft.start;
+      const en = hhmm(Math.min(minutes(st) + 15, minutes(draft.end)));
+      draft.items.push({code_id:'',project:'',st,en,note:''});
       return repaint();
     }
     if (action === 'template-activities') {
@@ -989,6 +994,10 @@ async function clicked(event) {
       ok(await sb.from('shifts').delete().eq('id',d.deleteTemplate));
     } else if (d.deleteTemplateActivity) {
       ok(await sb.from('shift_activities').delete().eq('id',d.deleteTemplateActivity));
+    } else if (d.deleteConfig) {
+      const [table,id] = d.deleteConfig.split('|');
+      if (!window.confirm('Delete this entry? This cannot be undone.')) return;
+      ok(await sb.from(table).delete().eq('id',id));
     } else return;
     await refresh();
     if (message) showMessage(message);
