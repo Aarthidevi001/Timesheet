@@ -318,7 +318,8 @@ function shiftForm() {
       ${field('Activity code', select('code', `<option value="">${legacy ? esc(item.label) : 'Choose activity'}</option>${options(items,item.code_id,label)}`, legacy ? '' : 'required'))}
       ${field('Task Code', select('activity_project', `<option value="">Choose project</option>${options(withCurrent(state.data.projects,item.project),item.project,
         row => `${listLabel(row)} · ${row.client}`)}`))}
-      ${field('Start', input('activity_start',item.st,'time','required'))} ${field('End', input('activity_end',item.en,'time','required'))}
+      ${field('Start', input('activity_start',item.st,'time','required data-activity-start'))}
+      ${field('End', `<span class="time-wrap">${input('activity_end',item.en,'time','required data-time-end aria-label="End"')}<ul class="time-options" hidden></ul></span>`)}
       ${field('Notes',input('activity_note',item.note))}<button class="btn ghost sm" type="button" data-remove-activity="${index}">Remove</button></div>`;
   }).join('');
   return `<form class="editor" data-form="shift"><div class="section-heading"><h3>${draft.id ? 'Edit shift' : 'Add shift'}</h3><button class="btn ghost sm" type="button" data-action="close-shift">Cancel</button></div>
@@ -1020,6 +1021,36 @@ function updatePolicyUsers(form) {
       .map(row => `<option value="${row.id}"${chosen.includes(row.id) ? ' selected' : ''}>${esc(row.full_name)}</option>`).join(''),'multiple size="4" required'));
   } else target.innerHTML = '';
 }
+function timeOptions(startStr, limitStr) {
+  const start = minutes(startStr), limit = minutes(limitStr);
+  const result = [];
+  for (let m = start + 15; m <= limit; m += 15) result.push({value: hhmm(m), inc: m - start});
+  return result;
+}
+document.addEventListener('focusin', event => {
+  const field = event.target.closest('[data-time-end]');
+  if (!field) return;
+  const row = field.closest('[data-activity-row]');
+  const start = row?.querySelector('[data-activity-start]')?.value;
+  const list = field.nextElementSibling;
+  if (!start || !list) return;
+  const opts = timeOptions(start, state.shift?.end || '23:59');
+  list.innerHTML = opts.length ? opts.map(o => `<li data-value="${o.value}">${o.value}<span>+${o.inc}min</span></li>`).join('') :
+    '<li class="mut">No further time available</li>';
+  list.hidden = false;
+});
+document.addEventListener('click', event => {
+  const li = event.target.closest('.time-options li[data-value]');
+  if (li) {
+    const list = li.closest('.time-options');
+    const field = list.previousElementSibling;
+    field.value = li.dataset.value;
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+    list.hidden = true;
+  } else if (!event.target.closest('.time-wrap')) {
+    document.querySelectorAll('.time-options').forEach(ul => ul.hidden = true);
+  }
+});
 document.addEventListener('submit', submitted);
 document.addEventListener('click', clicked);
 document.addEventListener('input', event => {

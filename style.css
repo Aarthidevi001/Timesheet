@@ -143,6 +143,13 @@ h3{margin:0;font-size:1rem;color:var(--g)}
 .shift-summary,.editor{border:1px solid var(--line);padding:12px;border-radius:9px}
 .editor{margin-top:14px;background:var(--bg)}
 .activity-edit,.segment-edit{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.time-wrap{position:relative;display:block}
+.time-wrap input{width:100%}
+.time-options{position:absolute;top:100%;left:0;right:0;margin-top:4px;z-index:20;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);max-height:220px;overflow:auto}
+.time-options li{padding:7px 10px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--line)}
+.time-options li:last-child{border-bottom:0}
+.time-options li:hover{background:var(--g-pale)}
+.time-options li span{color:var(--sub);font-size:12px}
 .activity-edit .field:first-child{min-width:min(210px,100%)}
 .activity-edit button{margin-bottom:4px}
 .segment-edit>b,.segment-edit>span{align-self:center;min-width:150px}
