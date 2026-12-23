@@ -507,7 +507,8 @@ function peopleSetup() {
       <p class="mut">An assigned same-day shift template supplies the regular working times.</p>
       <div class="row"><button class="btn sm">Save employee</button>
         ${profile.active ? `<button class="btn ghost sm" type="button" data-send-link="${profile.id}">${profile.activation_required ? 'Resend activation link' : 'Send password link'}</button>
-        <button class="btn ghost sm" type="button" data-set-password="${profile.id}">Set temporary password</button>` : ''}</div>
+        <button class="btn ghost sm" type="button" data-set-password="${profile.id}">Set temporary password</button>` : ''}
+        ${profile.id === state.me.id ? '' : `<button class="btn ghost sm" type="button" data-delete-person="${profile.id}">Delete person</button>`}</div>
       <p class="${profile.activation_error ? 'bad' : 'mut'}">Email status · ${esc(profile.activation_delivery)}${profile.activation_error ? ` · ${esc(profile.activation_error)}` : ''}</p></form></details>`;
   }).join('');
   return `<form class="card" data-form="invite"><h2>Add person</h2><div class="form-grid">
@@ -520,12 +521,12 @@ function peopleSetup() {
     </div><button class="btn">Create account and email link</button></form>
     <section class="card"><h2>Team members</h2>${rows || '<p class="empty">No people.</p>'}</section>`;
 }
-function configList(title, form, items, fields, deleteTable) {
+function configList(title, form, items, fields) {
   return `<section class="card"><h2>${title}</h2>
     <form class="setup-add" data-form="${form}"><div class="form-grid">${fields({active: true})}</div><button class="btn sm">Add</button></form>
     ${items.map(row => `<details class="setup-item"><summary><b>${esc(listLabel(row))}</b><span>${row.active ? 'Active' : 'Inactive'}</span></summary>
       <form data-form="${form}" data-id="${row.id}"><div class="form-grid">${fields(row)}</div><button class="btn sm">Save</button>
-      ${deleteTable ? `<button class="btn ghost sm" type="button" data-delete-config="${deleteTable}|${row.id}">Delete</button>` : ''}</form></details>`).join('')}</section>`;
+      <button class="btn ghost sm" type="button" data-delete-config="${form}|${row.id}">Delete</button></form></details>`).join('')}</section>`;
 }
 function workSetup() {
   const data = state.data;
@@ -536,9 +537,9 @@ function workSetup() {
     field('Project selection',select('project_rule',options(['optional','required','hidden'],row.project_rule || 'optional',value => value,value => value))) + status(row)) +
     configList('Activity codes','code',data.codes,row => name(row) + code(row) +
       field('Color',input('color',/^#[0-9a-f]{6}$/i.test(row.color) ? row.color : '#2f6b3e','color')) +
-      checkbox('paid',row.paid ?? true,'Counts as worked time') + checkbox('common',row.common ?? true,'Common to all teams') + status(row),'activity_codes') +
+      checkbox('paid',row.paid ?? true,'Counts as worked time') + checkbox('common',row.common ?? true,'Common to all teams') + status(row)) +
     configList('Task Codes','project',data.projects,row => name(row) + code(row) +
-      field('Client name',input('client',row.client,'text','required')) + status(row),'projects') +
+      field('Client name',input('client',row.client,'text','required')) + status(row)) +
     `<section class="card"><h2>Team activity mapping</h2>
       <form class="setup-add" data-form="mapping"><div class="form-grid">
         ${field('Team',select('team_id',options(withCurrent(data.teams),'',listLabel),'required'))}
@@ -569,7 +570,8 @@ function policySetup() {
       </div><button class="btn sm">Add leave year</button></form>
       ${data.leaveYears.map(row => `<details class="setup-item"><summary><b>${row.year}</b><span>${row.starts_on} to ${row.ends_on}</span></summary>
         <form data-form="leave-year" data-id="${row.year}"><div class="form-grid">${field('Start date',input('starts_on',row.starts_on,'date','required'))}
-        ${field('End date',input('ends_on',row.ends_on,'date','required'))}</div><button class="btn sm">Save dates</button></form></details>`).join('')}</section>
+        ${field('End date',input('ends_on',row.ends_on,'date','required'))}</div><button class="btn sm">Save dates</button>
+        <button class="btn ghost sm" type="button" data-delete-config="leave-year|${row.year}">Delete</button></form></details>`).join('')}</section>
     <form class="card" data-form="policy"><h2>Category entitlement</h2><div class="form-grid">
       ${field('Employee category',select('category_id',options(withCurrent(data.categories),''),'required data-policy-category'))}
       ${field('Leave type',select('leave_type_id',types,'required'))}${dateFields}${hours}
@@ -996,9 +998,24 @@ async function clicked(event) {
     } else if (d.deleteTemplateActivity) {
       ok(await sb.from('shift_activities').delete().eq('id',d.deleteTemplateActivity));
     } else if (d.deleteConfig) {
-      const [table,id] = d.deleteConfig.split('|');
-      if (!window.confirm('Delete this entry? This cannot be undone.')) return;
-      ok(await sb.from(table).delete().eq('id',id));
+      const [kind,id] = d.deleteConfig.split('|');
+      const related = {code:' Its team mappings and shift template activities are removed too.',
+        team:' Its activity mappings are removed too.',category:' Its leave policies are removed too.',
+        'leave-type':' Its policies and employee entitlements are removed too.',
+        'leave-year':' Its policies and employee entitlements are removed too.'}[kind] || '';
+      if (!window.confirm(`Delete this entry?${related} This cannot be undone.`)) return;
+      await rpc('delete_setup',{p_kind:kind,p_id:id});
+      message = 'Entry deleted.';
+    } else if (d.deletePerson) {
+      const target = person(d.deletePerson);
+      const expected = (target.email || target.full_name).trim();
+      const typed = window.prompt(`Permanently delete ${target.full_name}? Their sign-in, shifts, activities, leave requests and entitlements are all erased and cannot be recovered. To keep the records, set the account to Inactive instead.\n\nType ${expected} to confirm.`);
+      if (typed === null) return;
+      if (typed.trim().toLowerCase() !== expected.toLowerCase()) throw new Error('The text did not match. Nothing was deleted.');
+      await rpc('delete_person',{p_user:d.deletePerson});
+      if (state.day?.uid === d.deletePerson) state.day = state.shift = null;
+      if (state.report.employee === d.deletePerson) state.report.employee = '';
+      message = `${target.full_name} was deleted.`;
     } else return;
     await refresh();
     if (message) showMessage(message);

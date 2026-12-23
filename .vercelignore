@@ -5,5 +5,8 @@ migrate_v3.sql
 migrate_v4.sql
 migrate_v5.sql
 migrate_v6.sql
+migrate_v7.sql
+migrate_v8.sql
+migrate_v9.sql
 tests
 README.md

@@ -16,12 +16,13 @@ A static web application with Supabase Auth, PostgreSQL and an Edge Function for
 3. Run `migrate_v6.sql`. It installs the access rules and admin-only account provisioning.
 4. Run `migrate_v7.sql`. It makes the Team / vertical field on a shift optional.
 5. Run `migrate_v8.sql`. It moves the Task Code (project) picker from the shift to each activity.
-6. Set the project URL and public anon key in `config.js`. The service-role key belongs only in the Supabase Edge Function environment.
-7. Complete the Auth email and Edge Function configuration below, then publish the static files. The site has no build command.
+6. Run `migrate_v9.sql`. It adds admin deletion of setup entries and people.
+7. Set the project URL and public anon key in `config.js`. The service-role key belongs only in the Supabase Edge Function environment.
+8. Complete the Auth email and Edge Function configuration below, then publish the static files. The site has no build command.
 
 ## Upgrade an existing project
 
-Back up the database, confirm the intended administrator accounts in **Authentication → Users** and `public.profiles`, and verify that public signups are disabled. Apply any pending older migrations in order, from `migrate_v2.sql` through `migrate_v5.sql`. Apply `migrate_v6.sql` once, then `migrate_v7.sql`, then `migrate_v8.sql`, then update the Edge Function and the static site together.
+Back up the database, confirm the intended administrator accounts in **Authentication → Users** and `public.profiles`, and verify that public signups are disabled. Apply any pending older migrations in order, from `migrate_v2.sql` through `migrate_v5.sql`. Apply `migrate_v6.sql` once, then `migrate_v7.sql`, then `migrate_v8.sql`, then `migrate_v9.sql`, then update the Edge Function and the static site together.
 
 The migration copies dated roster shifts and their activities, including dated overnight shifts, into the new tables. Existing approved requests retain an hour allocation based on the schedule available at migration time. Previous employee allocations become dated entitlement records. Existing employees initially use the **Regular Employee** category. Admins can assign another category and explicitly apply its policy. Undated template assignments appear as planned time in the calendar and remain available as defaults for recording shifts.
 
@@ -45,6 +46,7 @@ Existing Microsoft sign-ins can be enabled through the optional `MICROSOFT_LOGIN
 - **Schedules.** New shift and time-off entries use same-day times. Working days, daily time-off limits and regular hours are configurable for each employee. Existing overnight shift records remain visible and reportable on the date the shift began.
 - **Time off.** Pending requests reserve their time and hold any applicable leave hours. An Admin approves, rejects, requests correction or cancels. An approved request can be reduced or cancelled with a recorded reason. Hourly permission requires approval and is tracked separately from leave entitlement. Status notifications are delivered in the app.
 - **Work and projects.** Record activities against a saved shift. Productive hours come from activity codes marked as counting toward worked time. Breaks and unallocated shift time are tracked separately. Digital Solutions starts with required project selection. Admins can change the rule per team and configure the project list and team activity mappings.
+- **Deleting.** Admins can delete activity codes, Task Codes, teams, employee categories, leave types and leave years. An entry that recorded work or time off still refers to cannot be deleted; set it Inactive instead. Deleting a person permanently erases their sign-in and all of their records, after the admin types their email to confirm.
 - **Excel.** The Dashboard opens first with Excel filter controls that refine the records included in the export. It recalculates six KPIs and five charts from the detailed worksheet. The workbook also includes overall, employee, activity and project summaries.
 
 ## Local database regression checks
