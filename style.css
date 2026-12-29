@@ -12,7 +12,10 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,Helvet
 .wrap{max-width:1080px;margin:0 auto;padding:18px 18px 48px}
 
 header{display:flex;align-items:center;gap:16px;padding:14px 18px;margin-bottom:14px;background:linear-gradient(120deg,var(--g) 0%,#124d30 60%,var(--g2) 100%);border-radius:14px;box-shadow:var(--shadow);flex-wrap:wrap}
-header img{width:52px;height:52px;border-radius:50%}
+.brand{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:124px}
+.brand .logo{width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:#FED100}
+.brand .motto{width:116px;height:auto;filter:brightness(0) invert(1)}
+header h1.app-title{margin:2px 0;font-size:25px;line-height:1.2;color:#fff}
 header b{font-size:19px;display:block;color:#fff;letter-spacing:.2px}
 header span{color:#D9ECDE;font-size:13px}
 header span#tag{color:var(--gold)}
@@ -98,7 +101,10 @@ ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;justify-content:spac
 @media (max-width:640px){
   .wrap{padding:10px 10px 32px}
   header{padding:12px;gap:10px;border-radius:12px}
-  header img{width:42px;height:42px}
+  .brand{width:92px}
+  .brand .logo{width:56px;height:56px}
+  .brand .motto{width:88px}
+  header h1.app-title{font-size:20px}
   header b{font-size:16px}
   header span{font-size:11px}
   .who{width:100%;margin-left:0;text-align:left;order:3}
@@ -179,4 +185,4 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:200px}
 .metric b{font-size:1.6rem;color:var(--g)}
 .chart-list li{display:grid;grid-template-columns:minmax(85px,1fr) minmax(65px,1fr) auto;font-size:13px}
 .chart-list meter{width:100%;accent-color:var(--g2)}
-@media print{.btn,.feedback{display:none!important}.tw{overflow:visible}header b,header span{color:var(--ink)}}
+@media print{.btn,.feedback{display:none!important}.tw{overflow:visible}header b,header span,header h1.app-title{color:var(--ink)}.brand .motto{filter:none}}
