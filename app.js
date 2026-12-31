@@ -550,15 +550,21 @@ function workSetup() {
           <td><button class="btn ghost sm" data-remove-mapping="${row.team_id}|${row.activity_code_id}">Remove</button></td></tr>`).join('')) :
         '<p class="mut">Only common codes are available until mappings are added.</p>'}</section>`;
 }
+// Today when it falls inside the leave year, otherwise the year's first day.
+function effectiveDefault(year) {
+  const today = dateKey(new Date());
+  return !year || (year.starts_on <= today && today <= year.ends_on) ? today : year.starts_on;
+}
 function policySetup() {
   const data = state.data;
   const name = row => field('Name',input('name',row.name,'text','required'));
   const status = row => row.id ? field('Status',statusInput(row.active)) : '';
-  const year = yearOn(dateKey(new Date()));
+  const year = yearOn(dateKey(new Date())) || data.leaveYears[0];
   const yearOptions = options(data.leaveYears,year?.year,row => `${row.year} · ${row.starts_on} to ${row.ends_on}`,row => row.year);
   const types = options(withCurrent(data.leaveTypes),'');
-  const dateFields = field('Leave year',select('year',yearOptions,'required')) +
-    field('Effective date',input('effective',dateKey(new Date()),'date','required'));
+  const dateFields = field('Leave year',select('year',yearOptions,'required data-effective-year')) +
+    field('Effective date',input('effective',effectiveDefault(year),'date',
+      `required${year ? ` min="${year.starts_on}" max="${year.ends_on}"` : ''}`));
   const hours = field('Annual hours',input('hours','','number','min="0" step="any"')) +
     checkbox('unlimited',false,'Unlimited leave');
   return configList('Employee categories','category',data.categories,row => name(row) + status(row)) +
@@ -575,7 +581,7 @@ function policySetup() {
     <form class="card" data-form="policy"><h2>Category entitlement</h2><div class="form-grid">
       ${field('Employee category',select('category_id',options(withCurrent(data.categories),''),'required data-policy-category'))}
       ${field('Leave type',select('leave_type_id',types,'required'))}${dateFields}${hours}
-      ${field('Applies to',select('scope','<option value="new">New employees only</option><option value="all">New and current employees in this category</option><option value="selected">New and selected current employees</option>','data-policy-scope'))}
+      ${field('Applies to',select('scope','<option value="">Choose who this applies to</option><option value="new">New employees only</option><option value="all">New and current employees in this category</option><option value="selected">New and selected current employees</option>','required data-policy-scope'))}
       <div id="policy-people" hidden></div></div><p class="mut">Individual overrides are preserved when applying category policies.</p>
       <button class="btn">Save policy version</button></form>
     <form class="card" data-form="override"><h2>Employee entitlement override</h2><div class="form-grid">
@@ -1096,6 +1102,13 @@ document.addEventListener('change', event => {
     if (field.name === 'team' || field.name === 'template') repaint();
   }
   if (field.hasAttribute('data-policy-scope') || field.hasAttribute('data-policy-category')) updatePolicyUsers(form);
+  if (field.hasAttribute('data-effective-year')) {
+    const year = state.data.leaveYears.find(row => String(row.year) === field.value);
+    const effective = form.elements.effective;
+    effective.min = year.starts_on;
+    effective.max = year.ends_on;
+    effective.value = effectiveDefault(year);
+  }
 });
 
 let sessionVersion = 0;
